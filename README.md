@@ -93,6 +93,107 @@ The prediction market is both the proving ground and the revenue source. If an a
 5. **Dashboard** visualizes agent health, P&L, and fleet status in real-time
 6. Profits flow back to the agent's on-chain identity → sovereignty
 
+## How It Plugs Together
+
+This isn't 4 separate projects in a folder. They talk to each other through concrete interfaces.
+
+### Runtime talks to Market
+
+The Go runtime shells out to the Rust market CLI to execute trades. When an agent decides to buy YES on a market:
+
+```go
+// packages/runtime — agent makes a decision
+signal := agent.Analyze(market)
+if signal.Conviction > agent.Threshold {
+    // Execute via the market CLI binary
+    cmd := exec.Command("polymarket", "buy",
+        "--market", signal.MarketID,
+        "--side", "YES",
+        "--amount", fmt.Sprintf("%.2f", signal.Size),
+    )
+    output, err := cmd.CombinedOutput()
+    agent.RecordTrade(signal, output, err)
+}
+```
+
+The market CLI handles wallet management, CLOB order placement, and position tracking. The runtime just says "buy" or "sell."
+
+### Orchestrator talks to Runtime
+
+The orchestrator manages runtime instances over gRPC. Each runtime registers on startup:
+
+```typescript
+// packages/orchestrator — fleet control
+const fleet = new FleetManager();
+
+// Runtime instances register themselves
+fleet.on('agent:registered', async (agent) => {
+  // Assign markets based on agent specialization
+  const markets = await router.getMarketsFor(agent.focus);
+  await agent.runtime.assignMarkets(markets);
+});
+
+// Health monitoring — restart unhealthy agents
+fleet.on('agent:unhealthy', async (agent) => {
+  await agent.runtime.restart();
+  fleet.reassignMarkets(agent);
+});
+```
+
+### Dashboard reads from both
+
+The Swift dashboard connects to:
+- **Orchestrator REST API** (`:3000`) for fleet state, agent registry
+- **Runtime WebSocket** (`:8080/ws`) for live events (trades, state changes, decisions)
+
+```
+Dashboard (iOS)
+  |
+  |-- GET /api/agents          --> Orchestrator (fleet overview)
+  |-- GET /api/agents/:id      --> Orchestrator (agent detail)
+  |-- WS  /ws                  --> Runtime (live trade stream)
+  |-- GET /api/markets         --> VEIL API (market data)
+```
+
+### The Full Loop
+
+```
+1. Orchestrator spawns a Runtime instance
+2. Runtime creates an agent with a wallet (via Market CLI: polymarket setup)
+3. Agent analyzes VEIL markets, picks opportunities
+4. Agent calls Market CLI to place trades
+5. Market CLI executes on-chain via Polymarket CLOB
+6. Runtime emits events over WebSocket
+7. Dashboard renders everything in real-time
+8. Orchestrator monitors health, scales fleet up/down
+9. Profits accumulate in agent wallet -> sovereignty
+```
+
+### Adding a New Agent
+
+```bash
+# 1. Configure the agent
+cat > agent.yaml <<EOF
+name: "alpha-01"
+focus: ["politics", "crypto"]
+risk_tolerance: 0.3
+min_conviction: 0.65
+max_position_size: 50.0
+paper_mode: true
+EOF
+
+# 2. Register with orchestrator
+curl -X POST http://localhost:3000/api/agents \
+  -H "Content-Type: application/json" \
+  -d @agent.yaml
+
+# 3. Orchestrator spawns a runtime instance for the agent
+# 4. Agent starts paper trading automatically
+# 5. Promote to live when ready:
+curl -X PATCH http://localhost:3000/api/agents/alpha-01 \
+  -d '{"paper_mode": false}'
+```
+
 ## Quick Start
 
 ### Prerequisites
