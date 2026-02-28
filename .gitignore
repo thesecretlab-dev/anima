@@ -1,0 +1,14 @@
+node_modules/
+dist/
+target/
+*.exe
+*.dll
+*.so
+*.dylib
+.env
+.env.local
+.DS_Store
+Thumbs.db
+*.log
+.cursor/
+.openclaw/

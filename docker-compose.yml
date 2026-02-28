@@ -1,0 +1,51 @@
+version: "3.9"
+
+services:
+  runtime:
+    build:
+      context: ./packages/runtime
+      dockerfile: Dockerfile
+    ports:
+      - "50051:50051"
+      - "8080:8080"
+    environment:
+      - ANIMA_ENV=development
+      - ANIMA_LOG_LEVEL=info
+      - VEIL_API_URL=https://api.veil.market
+      - ORCHESTRATOR_URL=http://orchestrator:3000
+    depends_on:
+      - orchestrator
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  orchestrator:
+    build:
+      context: ./packages/orchestrator
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - DATABASE_URL=postgres://anima:anima@db:5432/anima
+      - RUNTIME_GRPC_PORT=50051
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=anima
+      - POSTGRES_PASSWORD=anima
+      - POSTGRES_DB=anima
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+volumes:
+  pgdata:

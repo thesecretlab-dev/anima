@@ -1,0 +1,8 @@
+CONTINUANCE_TOKEN=VEIL-AUTOMATON-20260222T203019Z-657471E2
+UTC_TIMESTAMP=20260222T203019Z
+SHA256=657471e2b4ddf233fff20da917c43aaa7aa4e6181f20b99f22da838af215ca04
+CONTEXT=zer0id-passport-enforcement
+HANDOFF_DOC=docs/handoff-2026-02-22-passport-enforcement.md
+LIVE_LOG=docs/live-dev-log.md
+NEXT_EXACT_STEP=cmd /c pnpm --filter @veil/vm-sdk test -- --run
+
