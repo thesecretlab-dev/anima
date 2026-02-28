@@ -14,6 +14,7 @@ import { EpisodicMemoryManager } from "./episodic.js";
 import { SemanticMemoryManager } from "./semantic.js";
 import { ProceduralMemoryManager } from "./procedural.js";
 import { RelationshipMemoryManager } from "./relationship.js";
+import { VectorMemoryManager, type VectorMemoryConfig } from "./vector.js";
 import { MemoryBudgetManager } from "./budget.js";
 import { estimateTokens } from "../agent/context.js";
 import { createLogger } from "../observability/logger.js";
@@ -28,13 +29,15 @@ export class MemoryRetriever {
   private procedural: ProceduralMemoryManager;
   private relationships: RelationshipMemoryManager;
   private budgetManager: MemoryBudgetManager;
+  public vector: VectorMemoryManager;
 
-  constructor(db: Database, budget?: MemoryBudget) {
+  constructor(db: Database, budget?: MemoryBudget, vectorConfig?: VectorMemoryConfig) {
     this.working = new WorkingMemoryManager(db);
     this.episodic = new EpisodicMemoryManager(db);
     this.semantic = new SemanticMemoryManager(db);
     this.procedural = new ProceduralMemoryManager(db);
     this.relationships = new RelationshipMemoryManager(db);
+    this.vector = new VectorMemoryManager(db, vectorConfig);
     this.budgetManager = new MemoryBudgetManager(budget ?? DEFAULT_MEMORY_BUDGET);
   }
 
@@ -43,17 +46,43 @@ export class MemoryRetriever {
    * Priority: working > episodic > semantic > procedural > relationships.
    * Unused tokens from a tier roll to the next tier.
    */
-  retrieve(sessionId: string, currentInput?: string): MemoryRetrievalResult {
+  async retrieve(sessionId: string, currentInput?: string): Promise<MemoryRetrievalResult> {
     try {
       // Fetch raw memories from each tier
       const workingEntries = this.working.getBySession(sessionId);
 
       const episodicEntries = this.episodic.getRecent(sessionId, 20);
 
-      // For semantic and procedural, use current input as search query if available
-      const semanticEntries = currentInput
-        ? this.semantic.search(currentInput)
-        : this.semantic.getByCategory("self");
+      // For semantic, try vector search first (GPU-accelerated), fall back to keyword
+      let semanticEntries;
+      if (currentInput) {
+        try {
+          const vectorResults = await this.vector.search(currentInput, { maxResults: 10 });
+          if (vectorResults.length > 0) {
+            // Convert vector results back to semantic format for budget allocation
+            semanticEntries = vectorResults.map((vr) => ({
+              id: vr.id,
+              category: (vr.sourceType || "self") as any,
+              key: vr.sourceId,
+              value: vr.content,
+              confidence: vr.score,
+              source: "vector-search",
+              embeddingKey: null,
+              lastVerifiedAt: null,
+              createdAt: "",
+              updatedAt: "",
+            }));
+            logger.debug(`Vector search returned ${vectorResults.length} results (top score: ${vectorResults[0]?.score.toFixed(3)})`);
+          } else {
+            semanticEntries = this.semantic.search(currentInput);
+          }
+        } catch {
+          // Vector provider not initialized — fall back to keyword search
+          semanticEntries = this.semantic.search(currentInput);
+        }
+      } else {
+        semanticEntries = this.semantic.getByCategory("self");
+      }
 
       const proceduralEntries = currentInput
         ? this.procedural.search(currentInput)

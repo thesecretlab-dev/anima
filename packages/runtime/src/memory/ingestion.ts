@@ -15,6 +15,7 @@ import { WorkingMemoryManager } from "./working.js";
 import { EpisodicMemoryManager } from "./episodic.js";
 import { SemanticMemoryManager } from "./semantic.js";
 import { RelationshipMemoryManager } from "./relationship.js";
+import { VectorMemoryManager, type VectorMemoryConfig } from "./vector.js";
 import { classifyTurn } from "./types.js";
 import { createLogger } from "../observability/logger.js";
 const logger = createLogger("memory.ingestion");
@@ -26,12 +27,16 @@ export class MemoryIngestionPipeline {
   private episodic: EpisodicMemoryManager;
   private semantic: SemanticMemoryManager;
   private relationships: RelationshipMemoryManager;
+  private vector: VectorMemoryManager | null = null;
 
-  constructor(private db: Database) {
+  constructor(private db: Database, vectorConfig?: VectorMemoryConfig) {
     this.working = new WorkingMemoryManager(db);
     this.episodic = new EpisodicMemoryManager(db);
     this.semantic = new SemanticMemoryManager(db);
     this.relationships = new RelationshipMemoryManager(db);
+    if (vectorConfig?.modelPath) {
+      this.vector = new VectorMemoryManager(db, vectorConfig);
+    }
   }
 
   /**
@@ -56,9 +61,53 @@ export class MemoryIngestionPipeline {
 
       // 5. Prune working memory if over limit
       this.working.prune(sessionId, 20);
+
+      // 6. Index into vector memory (async, fire-and-forget)
+      this.indexVectors(sessionId, turn, toolCallResults).catch((err) => {
+        logger.debug("Vector indexing skipped", err instanceof Error ? err : undefined);
+      });
     } catch (error) {
       logger.error("Ingestion failed", error instanceof Error ? error : undefined);
       // Never throw -- memory failure must not block the agent loop
+    }
+  }
+
+  /**
+   * Index turn content into vector memory for semantic search.
+   * Fire-and-forget — never blocks the agent loop.
+   */
+  private async indexVectors(
+    sessionId: string,
+    turn: AgentTurn,
+    toolCallResults: ToolCallResult[],
+  ): Promise<void> {
+    if (!this.vector) return;
+
+    const summary = this.generateTurnSummary(turn, toolCallResults);
+    if (!summary || summary.length < 20) return;
+
+    // Index the turn summary
+    await this.vector.store({
+      sourceType: "episodic",
+      sourceId: `${sessionId}:${turn.turnId || Date.now()}`,
+      content: summary,
+      metadata: {
+        sessionId,
+        tools: toolCallResults.map((tc) => tc.name),
+        timestamp: new Date().toISOString(),
+      },
+    });
+
+    // Index any substantial tool outputs (>100 chars)
+    for (const tc of toolCallResults) {
+      if (tc.output && tc.output.length > 100 && !tc.error) {
+        await this.vector.store({
+          sourceType: "procedural",
+          sourceId: `${sessionId}:${tc.name}:${Date.now()}`,
+          content: tc.output.slice(0, 3200), // cap at 2 chunks
+          metadata: { tool: tc.name, sessionId },
+        });
+      }
     }
   }
 

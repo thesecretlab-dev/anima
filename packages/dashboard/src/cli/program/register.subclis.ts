@@ -261,6 +261,15 @@ const entries: SubCliEntry[] = [
     },
   },
   {
+    name: "sovereign",
+    description: "Bootstrap and inspect sovereign-capable VEIL agents",
+    hasSubcommands: true,
+    register: async (program) => {
+      const mod = await import("../sovereign-cli.js");
+      mod.registerSovereignCli(program);
+    },
+  },
+  {
     name: "skills",
     description: "List and inspect available skills",
     hasSubcommands: true,

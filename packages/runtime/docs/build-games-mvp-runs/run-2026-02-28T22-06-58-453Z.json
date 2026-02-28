@@ -1,0 +1,81 @@
+{
+  "meta": {
+    "schema": "veil.build-games-mvp.run.v1",
+    "startedAt": "2026-02-28T22:06:57.904Z",
+    "endedAt": "2026-02-28T22:06:58.452Z",
+    "totalDurationMs": 548,
+    "maxDurationMs": 1200000,
+    "targetMinutes": 20,
+    "passed": false
+  },
+  "definition": "User sends $100 in AVAX, gets a live cloud server + Codex access + ANIMA agent validating the VEIL network and working live in under 20 minutes.",
+  "config": {
+    "paymentTxHash": "0xb860b001d03c5b7c81aeeb726a0769256c58ec03599dccd99471c6bff560b86c",
+    "paymentRecipient": null,
+    "avaxRpcUrl": "https://api.avax.network/ext/bc/C/rpc",
+    "veilRpcUrlLocal": "http://127.0.0.1:9660",
+    "veilRpcUrlRemote": "https://veil-rpc.thesecretlab.app",
+    "conwayApiUrl": "https://api.conway.tech",
+    "controlSandboxId": "d2fe48a2a6465322e963a0a11c30ead3",
+    "operatorAddress": null,
+    "minPaymentAvax": 0.1,
+    "targetUsd": 100,
+    "usdPerAvax": null,
+    "cloud": {
+      "region": null,
+      "vcpu": 1,
+      "memoryMb": 1024,
+      "diskGb": 10
+    },
+    "setup": {
+      "mode": "standard",
+      "riskTemplate": "low",
+      "codexLinked": false
+    },
+    "strategyRisk": {
+      "mode": "no-risk",
+      "overrideEnabled": false,
+      "acknowledged": false
+    },
+    "developerMode": {
+      "enabled": false,
+      "acknowledged": false,
+      "acknowledgedAt": null,
+      "walletAddress": null,
+      "messageHash": null,
+      "signaturePreview": null
+    }
+  },
+  "steps": [
+    {
+      "id": "M1_PAYMENT",
+      "name": "Detect and verify AVAX payment",
+      "status": "passed",
+      "budgetMs": 120000,
+      "startedAt": "2026-02-28T22:06:57.904Z",
+      "endedAt": "2026-02-28T22:06:58.452Z",
+      "durationMs": 548,
+      "evidence": {
+        "txHash": "0xb860b001d03c5b7c81aeeb726a0769256c58ec03599dccd99471c6bff560b86c",
+        "from": "0x76118c41fe87b68f7a345a90bcc93541231911c0",
+        "to": "0x6ee0d2af6f69317b89567134b080c7a66cb806b0",
+        "blockNumber": "78822411",
+        "status": "success",
+        "valueAvax": 1.3,
+        "valueWei": "1300000000000000000"
+      }
+    },
+    {
+      "id": "M5_ARTIFACT",
+      "name": "Write MVP evidence artifact",
+      "status": "passed",
+      "budgetMs": 60000,
+      "startedAt": "2026-02-28T22:06:58.452Z",
+      "endedAt": "2026-02-28T22:06:58.452Z",
+      "durationMs": 0
+    }
+  ],
+  "output": {
+    "artifactPath": "C:\\Users\\Josh\\anima-build\\packages\\runtime\\docs\\build-games-mvp-runs\\run-2026-02-28T22-06-58-453Z.json"
+  }
+}

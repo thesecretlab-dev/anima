@@ -1,0 +1,73 @@
+{
+  "meta": {
+    "schema": "veil.build-games-mvp.run.v1",
+    "startedAt": "2026-02-28T22:08:46.232Z",
+    "endedAt": "2026-02-28T22:10:47.055Z",
+    "totalDurationMs": 120823,
+    "maxDurationMs": 1200000,
+    "targetMinutes": 20,
+    "passed": false
+  },
+  "definition": "User sends $100 in AVAX, gets a live cloud server + Codex access + ANIMA agent validating the VEIL network and working live in under 20 minutes.",
+  "config": {
+    "paymentTxHash": "0xb8605f2b95d5e47dc4f22ef6dd9f4db5f2039be9cc9e0941ee6afef9d5cbb86c",
+    "paymentRecipient": null,
+    "avaxRpcUrl": "https://api.avax.network/ext/bc/C/rpc",
+    "veilRpcUrlLocal": "http://127.0.0.1:9660",
+    "veilRpcUrlRemote": "https://veil-rpc.thesecretlab.app",
+    "conwayApiUrl": "https://api.conway.tech",
+    "controlSandboxId": "d2fe48a2a6465322e963a0a11c30ead3",
+    "operatorAddress": null,
+    "minPaymentAvax": 0.1,
+    "targetUsd": 100,
+    "usdPerAvax": null,
+    "cloud": {
+      "region": null,
+      "vcpu": 1,
+      "memoryMb": 1024,
+      "diskGb": 10
+    },
+    "setup": {
+      "mode": "standard",
+      "riskTemplate": "low",
+      "codexLinked": false
+    },
+    "strategyRisk": {
+      "mode": "no-risk",
+      "overrideEnabled": false,
+      "acknowledged": false
+    },
+    "developerMode": {
+      "enabled": false,
+      "acknowledged": false,
+      "acknowledgedAt": null,
+      "walletAddress": null,
+      "messageHash": null,
+      "signaturePreview": null
+    }
+  },
+  "steps": [
+    {
+      "id": "M1_PAYMENT",
+      "name": "Detect and verify AVAX payment",
+      "status": "failed",
+      "budgetMs": 120000,
+      "startedAt": "2026-02-28T22:08:46.232Z",
+      "endedAt": "2026-02-28T22:10:47.053Z",
+      "durationMs": 120821,
+      "error": "Payment receipt not found within 120s for tx 0xb8605f2b95d5e47dc4f22ef6dd9f4db5f2039be9cc9e0941ee6afef9d5cbb86c"
+    },
+    {
+      "id": "M5_ARTIFACT",
+      "name": "Write MVP evidence artifact",
+      "status": "passed",
+      "budgetMs": 60000,
+      "startedAt": "2026-02-28T22:10:47.055Z",
+      "endedAt": "2026-02-28T22:10:47.055Z",
+      "durationMs": 0
+    }
+  ],
+  "output": {
+    "artifactPath": "C:\\Users\\Josh\\anima-build\\packages\\runtime\\docs\\build-games-mvp-runs\\run-2026-02-28T22-10-47-058Z.json"
+  }
+}

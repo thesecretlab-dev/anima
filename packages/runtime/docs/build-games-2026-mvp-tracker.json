@@ -1,0 +1,59 @@
+{
+  "_meta": {
+    "updated": "2026-02-28T22:10:47.055Z",
+    "status": "failed",
+    "target_minutes": 20,
+    "last_run_artifact": "C:\\Users\\Josh\\anima-build\\packages\\runtime\\docs\\build-games-mvp-runs\\run-2026-02-28T22-10-47-058Z.json",
+    "last_run_duration_ms": 120823
+  },
+  "milestones": [
+    {
+      "id": "M1_PAYMENT",
+      "name": "Detect and verify AVAX payment",
+      "owner": "codex",
+      "status": "failed",
+      "budget_minutes": 2,
+      "last_duration_ms": 120821,
+      "last_updated": "2026-02-28T22:10:47.055Z",
+      "error": "Payment receipt not found within 120s for tx 0xb8605f2b95d5e47dc4f22ef6dd9f4db5f2039be9cc9e0941ee6afef9d5cbb86c"
+    },
+    {
+      "id": "M5_SURFACE_STATUS",
+      "name": "Publish MVP result to UI status surface",
+      "owner": "claude",
+      "status": "complete",
+      "budget_minutes": 1,
+      "last_duration_ms": 0,
+      "last_updated": "2026-02-28T22:10:47.055Z",
+      "error": null,
+      "evidence": {
+        "mvp_run_json_path": "C:\\Users\\Josh\\anima-build\\packages\\runtime\\docs\\build-games-mvp-runs\\published\\mvp-run-latest.json",
+        "ui_status_rendered": "maiev-surface-published",
+        "source_artifact": "C:\\Users\\Josh\\anima-build\\packages\\runtime\\docs\\build-games-mvp-runs\\run-2026-02-28T22-10-47-058Z.json"
+      }
+    }
+  ],
+  "last_run": {
+    "started_at": "2026-02-28T22:08:46.232Z",
+    "ended_at": "2026-02-28T22:10:47.055Z",
+    "total_duration_ms": 120823,
+    "passed": false,
+    "artifact_path": "C:\\Users\\Josh\\anima-build\\packages\\runtime\\docs\\build-games-mvp-runs\\run-2026-02-28T22-10-47-058Z.json",
+    "steps": [
+      {
+        "id": "M1_PAYMENT",
+        "name": "Detect and verify AVAX payment",
+        "status": "failed",
+        "duration_ms": 120821,
+        "error": "Payment receipt not found within 120s for tx 0xb8605f2b95d5e47dc4f22ef6dd9f4db5f2039be9cc9e0941ee6afef9d5cbb86c"
+      },
+      {
+        "id": "M5_ARTIFACT",
+        "name": "Write MVP evidence artifact",
+        "status": "passed",
+        "duration_ms": 0,
+        "error": null
+      }
+    ]
+  }
+}

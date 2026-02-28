@@ -11,6 +11,7 @@ import { EpisodicMemoryManager } from "./episodic.js";
 import { SemanticMemoryManager } from "./semantic.js";
 import { ProceduralMemoryManager } from "./procedural.js";
 import { RelationshipMemoryManager } from "./relationship.js";
+import { VectorMemoryManager } from "./vector.js";
 import type { SemanticCategory, ProceduralStep } from "../types.js";
 
 type Database = BetterSqlite3.Database;
@@ -248,6 +249,70 @@ export function reviewMemory(
   } catch (error) {
     return `Failed to review memory: ${error instanceof Error ? error.message : error}`;
   }
+}
+
+/**
+ * Deep semantic search across all vector-indexed memories.
+ * Uses GPU-accelerated embeddings for meaning-based retrieval.
+ */
+export async function deepRecall(
+  db: Database,
+  args: { query: string; sourceType?: string; maxResults?: number },
+  vectorManager?: VectorMemoryManager,
+): Promise<string> {
+  if (!vectorManager) {
+    return "Vector memory not initialized. Set modelPath in config to enable GPU-accelerated search.";
+  }
+  try {
+    const results = await vectorManager.search(args.query, {
+      sourceType: args.sourceType,
+      maxResults: args.maxResults ?? 5,
+    });
+    if (results.length === 0) return "No matching memories found.";
+    return results
+      .map((r, i) =>
+        `${i + 1}. [${r.sourceType}] (score: ${r.score.toFixed(3)}, vec: ${r.vectorScore.toFixed(3)}, text: ${r.textScore.toFixed(3)})\n   ${r.content.slice(0, 300)}${r.content.length > 300 ? "..." : ""}`,
+      )
+      .join("\n\n");
+  } catch (error) {
+    return `Vector search failed: ${error instanceof Error ? error.message : error}`;
+  }
+}
+
+/**
+ * Store a document or note in vector memory for later semantic search.
+ */
+export async function vectorStore(
+  db: Database,
+  args: { content: string; sourceType?: string; sourceId?: string; metadata?: string },
+  vectorManager?: VectorMemoryManager,
+): Promise<string> {
+  if (!vectorManager) {
+    return "Vector memory not initialized.";
+  }
+  try {
+    const ids = await vectorManager.store({
+      sourceType: (args.sourceType as any) ?? "document",
+      sourceId: args.sourceId ?? `manual:${Date.now()}`,
+      content: args.content,
+      metadata: args.metadata ? JSON.parse(args.metadata) : {},
+    });
+    return `Stored ${ids.length} vector chunk(s). IDs: ${ids.join(", ")}`;
+  } catch (error) {
+    return `Failed to store: ${error instanceof Error ? error.message : error}`;
+  }
+}
+
+/**
+ * Get vector memory stats.
+ */
+export function vectorStats(
+  db: Database,
+  vectorManager?: VectorMemoryManager,
+): string {
+  if (!vectorManager) return "Vector memory not initialized.";
+  const count = vectorManager.count();
+  return `Vector memory: ${count} embeddings indexed.`;
 }
 
 /**

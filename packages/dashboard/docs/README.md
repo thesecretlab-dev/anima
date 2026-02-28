@@ -28,6 +28,7 @@ Sovereign agent runtime for the VEIL network.
 - [Health Monitoring](autonomy/health.md) — Self-diagnostics
 - [Strategy Engine](autonomy/strategies.md) — Tier-gated trading strategies
 - [Child Agents](autonomy/children.md) — Spawning and managing sub-agents
+- [Sovereign Launch](sovereign-launch.md) — One-time bootstrap + launch gates
 
 ## Reference
 

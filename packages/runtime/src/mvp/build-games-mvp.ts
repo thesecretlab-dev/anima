@@ -19,6 +19,7 @@ const logger = createLogger("build-games-mvp");
 const DEFAULT_AVAX_RPC_URL = "https://api.avax.network/ext/bc/C/rpc";
 const DEFAULT_VEIL_RPC_URL = "http://127.0.0.1:9660";
 const DEFAULT_OUTPUT_DIR = "docs/build-games-mvp-runs";
+const DEFAULT_DEVELOPER_AUDIT_PATH = "docs/build-games-mvp-runs/developer-mode-audit.jsonl";
 const DEFAULT_MAX_MINUTES = 20;
 
 const STEP_BUDGET_MS = {
@@ -52,6 +53,17 @@ const STEP_TO_TRACKER_MILESTONE_ID: Record<StepId, TrackerMilestoneId> = {
 };
 
 type StepStatus = "pending" | "passed" | "failed";
+type SetupMode = "standard" | "developer";
+type RiskTemplate = "low" | "medium" | "high";
+
+interface DeveloperModeProof {
+  enabled: boolean;
+  acknowledged: boolean;
+  acknowledgedAt: string | null;
+  walletAddress: Address | null;
+  message: string | null;
+  signature: string | null;
+}
 
 interface BuildGamesMvpOptions {
   paymentTxHash: Hex;
@@ -75,6 +87,14 @@ interface BuildGamesMvpOptions {
   outputPath?: string;
   trackerPath?: string;
   publishDir?: string;
+  setupMode: SetupMode;
+  riskTemplate: RiskTemplate;
+  codexLinked: boolean;
+  arbRiskMode: string;
+  arbRiskOverrideEnabled: boolean;
+  arbRiskAcknowledged: boolean;
+  developerMode: DeveloperModeProof;
+  developerAuditPath?: string;
 }
 
 interface PaymentEvidence {
@@ -129,11 +149,41 @@ interface BuildGamesRunArtifact {
       memoryMb: number;
       diskGb: number;
     };
+    setup: {
+      mode: SetupMode;
+      riskTemplate: RiskTemplate;
+      codexLinked: boolean;
+    };
+    strategyRisk: {
+      mode: string;
+      overrideEnabled: boolean;
+      acknowledged: boolean;
+    };
+    developerMode: {
+      enabled: boolean;
+      acknowledged: boolean;
+      acknowledgedAt: string | null;
+      walletAddress: string | null;
+      messageHash: string | null;
+      signaturePreview: string | null;
+    };
   };
   steps: StepResult[];
   output: {
     artifactPath: string;
   };
+}
+
+interface DeveloperModeAuditRecord {
+  timestamp: string;
+  paymentTxHash: string;
+  setupMode: SetupMode;
+  riskTemplate: RiskTemplate;
+  arbRiskMode: string;
+  walletAddress: string;
+  acknowledgedAt: string;
+  messageHash: string;
+  signaturePreview: string;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -142,6 +192,10 @@ function sleep(ms: number): Promise<void> {
 
 function isLikelyTxHash(input: string): input is Hex {
   return /^0x[a-fA-F0-9]{64}$/u.test(input);
+}
+
+function isLikelyWalletSignature(input: string): boolean {
+  return /^0x[a-fA-F0-9]{130,}$/u.test(input);
 }
 
 function parseNumberArg(raw: string | undefined, fallback: number, label: string): number {
@@ -160,6 +214,57 @@ function parseOptionalNumberArg(raw: string | undefined, label: string): number 
     throw new Error(`Invalid ${label}: ${raw}`);
   }
   return parsed;
+}
+
+function parseBooleanArg(raw: string | undefined, fallback: boolean, label: string): boolean {
+  if (raw === undefined) return fallback;
+  const normalized = raw.trim().toLowerCase();
+  if (["1", "true", "yes"].includes(normalized)) return true;
+  if (["0", "false", "no"].includes(normalized)) return false;
+  throw new Error(`Invalid ${label}: ${raw} (expected true|false|1|0|yes|no)`);
+}
+
+function parseSetupModeArg(raw: string | undefined): SetupMode {
+  if (!raw) return "standard";
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === "standard" || normalized === "developer") {
+    return normalized;
+  }
+  throw new Error(`Invalid --setup-mode: ${raw} (expected standard|developer)`);
+}
+
+function parseRiskTemplateArg(raw: string | undefined): RiskTemplate {
+  if (!raw) return "low";
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === "low" || normalized === "medium" || normalized === "high") {
+    return normalized;
+  }
+  throw new Error(`Invalid --risk-template: ${raw} (expected low|medium|high)`);
+}
+
+function normalizeRiskMode(raw: string | undefined, fallback: string): string {
+  const normalized = (raw || fallback).trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9._:-]{2,63}$/u.test(normalized)) {
+    throw new Error(
+      `Invalid risk mode: ${raw ?? fallback} (expected 3-64 chars and [a-z0-9._:-])`,
+    );
+  }
+  return normalized;
+}
+
+function hashDeveloperMessage(message: string): string {
+  let hash = 2166136261;
+  for (let i = 0; i < message.length; i += 1) {
+    hash ^= message.charCodeAt(i);
+    hash += (hash << 1) + (hash << 4) + (hash << 7) + (hash << 8) + (hash << 24);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+function appendDeveloperAuditRecord(auditPath: string, record: DeveloperModeAuditRecord): void {
+  const resolvedAuditPath = path.resolve(auditPath);
+  fs.mkdirSync(path.dirname(resolvedAuditPath), { recursive: true });
+  fs.appendFileSync(resolvedAuditPath, `${JSON.stringify(record)}\n`);
 }
 
 function normalizeHttpUrl(raw: string, label: string): string {
@@ -257,18 +362,140 @@ function parseOptions(args: string[]): BuildGamesMvpOptions {
     process.env.BUILD_GAMES_OUTPUT_DIR ||
     DEFAULT_OUTPUT_DIR;
   const outputPath = getArg(args, "--output");
-  const defaultTrackerPath =
+  const localTrackerPath = "docs/build-games-2026-mvp-tracker.json";
+  const legacyTrackerPath =
     "~/Desktop/private-github-ready-20260219/veil-frontend/docs/claude-handshake/build-games-2026-mvp-tracker.json";
-  const defaultPublishDir =
+  const localPublishDir = "docs/build-games-mvp-runs/published";
+  const legacyPublishDir =
     "~/Desktop/private-github-ready-20260219/veil-frontend/public/maiev";
+  const defaultTrackerPath = fs.existsSync(localTrackerPath)
+    ? localTrackerPath
+    : fs.existsSync(legacyTrackerPath)
+      ? legacyTrackerPath
+      : localTrackerPath;
+  const defaultPublishDir = fs.existsSync(legacyPublishDir) ? legacyPublishDir : localPublishDir;
   const trackerPath =
     getArg(args, "--tracker-path") ||
     process.env.BUILD_GAMES_TRACKER_PATH ||
-    (fs.existsSync(defaultTrackerPath) ? defaultTrackerPath : undefined);
+    defaultTrackerPath;
   const publishDir =
     getArg(args, "--publish-dir") ||
     process.env.BUILD_GAMES_PUBLISH_DIR ||
-    (fs.existsSync(defaultPublishDir) ? defaultPublishDir : undefined);
+    defaultPublishDir;
+  const setupMode = parseSetupModeArg(
+    getArg(args, "--setup-mode") || process.env.BUILD_GAMES_SETUP_MODE,
+  );
+  const riskTemplate = parseRiskTemplateArg(
+    getArg(args, "--risk-template") || process.env.BUILD_GAMES_RISK_TEMPLATE,
+  );
+  const codexLinked = parseBooleanArg(
+    getArg(args, "--codex-linked") || process.env.BUILD_GAMES_CODEX_LINKED,
+    false,
+    "--codex-linked",
+  );
+  const arbRiskMode = normalizeRiskMode(
+    getArg(args, "--arb-risk-mode") || process.env.BUILD_GAMES_ARB_RISK_MODE,
+    setupMode === "developer" ? "outside-template" : "no-risk",
+  );
+  const arbRiskOverrideEnabled = parseBooleanArg(
+    getArg(args, "--arb-risk-override-enabled") ||
+      process.env.BUILD_GAMES_ARB_RISK_OVERRIDE_ENABLED,
+    setupMode === "developer",
+    "--arb-risk-override-enabled",
+  );
+  const arbRiskAcknowledged = parseBooleanArg(
+    getArg(args, "--arb-risk-acknowledged") || process.env.BUILD_GAMES_ARB_RISK_ACKNOWLEDGED,
+    setupMode === "developer",
+    "--arb-risk-acknowledged",
+  );
+  const developerModeEnabled = parseBooleanArg(
+    getArg(args, "--developer-mode-enabled") || process.env.BUILD_GAMES_DEVELOPER_MODE_ENABLED,
+    setupMode === "developer",
+    "--developer-mode-enabled",
+  );
+  const developerModeAcknowledged = parseBooleanArg(
+    getArg(args, "--developer-mode-acknowledged") ||
+      process.env.BUILD_GAMES_DEVELOPER_MODE_ACKNOWLEDGED,
+    setupMode === "developer",
+    "--developer-mode-acknowledged",
+  );
+  const developerModeAcknowledgedAtRaw =
+    getArg(args, "--developer-mode-acknowledged-at") ||
+    process.env.BUILD_GAMES_DEVELOPER_MODE_ACKNOWLEDGED_AT;
+  const developerModeWalletRaw =
+    getArg(args, "--developer-mode-wallet") || process.env.BUILD_GAMES_DEVELOPER_WALLET;
+  const developerModeMessage =
+    getArg(args, "--developer-mode-message") || process.env.BUILD_GAMES_DEVELOPER_MESSAGE;
+  const developerModeSignature =
+    getArg(args, "--developer-mode-signature") || process.env.BUILD_GAMES_DEVELOPER_SIGNATURE;
+  const developerAuditPath =
+    getArg(args, "--developer-audit-path") ||
+    process.env.BUILD_GAMES_DEVELOPER_AUDIT_PATH ||
+    DEFAULT_DEVELOPER_AUDIT_PATH;
+
+  let developerModeAcknowledgedAt: string | null = null;
+  if (developerModeAcknowledgedAtRaw) {
+    if (Number.isNaN(Date.parse(developerModeAcknowledgedAtRaw))) {
+      throw new Error(
+        `Invalid --developer-mode-acknowledged-at: ${developerModeAcknowledgedAtRaw} (expected ISO datetime)`,
+      );
+    }
+    developerModeAcknowledgedAt = new Date(developerModeAcknowledgedAtRaw).toISOString();
+  }
+
+  let developerModeWalletAddress: Address | null = null;
+  if (developerModeWalletRaw) {
+    if (!isAddress(developerModeWalletRaw)) {
+      throw new Error(`Invalid --developer-mode-wallet: ${developerModeWalletRaw}`);
+    }
+    developerModeWalletAddress = developerModeWalletRaw as Address;
+  }
+  if (developerModeSignature && !isLikelyWalletSignature(developerModeSignature)) {
+    throw new Error("Invalid --developer-mode-signature (expected 0x-prefixed wallet signature)");
+  }
+
+  if (setupMode === "standard") {
+    if (arbRiskMode !== "no-risk") {
+      throw new Error(
+        "Standard mode enforces no-risk strategy. Use --setup-mode developer for non-default risk modes.",
+      );
+    }
+  }
+  if (arbRiskMode !== "no-risk" && (!arbRiskOverrideEnabled || !arbRiskAcknowledged)) {
+    throw new Error(
+      "Non-default arb risk mode requires --arb-risk-override-enabled=true and --arb-risk-acknowledged=true.",
+    );
+  }
+
+  if (setupMode === "developer") {
+    if (!developerModeEnabled) {
+      throw new Error("Developer mode requires --developer-mode-enabled=true.");
+    }
+    if (!developerModeAcknowledged) {
+      throw new Error("Developer mode requires --developer-mode-acknowledged=true.");
+    }
+    if (!developerModeAcknowledgedAt) {
+      throw new Error("Developer mode requires --developer-mode-acknowledged-at <iso-datetime>.");
+    }
+    if (!developerModeWalletAddress) {
+      throw new Error("Developer mode requires --developer-mode-wallet <0xaddress>.");
+    }
+    if (!developerModeMessage || developerModeMessage.trim().length < 24) {
+      throw new Error("Developer mode requires --developer-mode-message (at least 24 chars).");
+    }
+    if (!developerModeSignature) {
+      throw new Error("Developer mode requires --developer-mode-signature <0xsignature>.");
+    }
+    const messageLower = developerModeMessage.toLowerCase();
+    if (!messageLower.includes(`wallet:${developerModeWalletAddress.toLowerCase()}`)) {
+      throw new Error(
+        "developer mode message must include wallet:<developer-mode-wallet-address>.",
+      );
+    }
+    if (!messageLower.includes(`risk_template:${riskTemplate}`)) {
+      throw new Error("developer mode message must include risk_template:<low|medium|high>.");
+    }
+  }
 
   return {
     paymentTxHash: paymentTx,
@@ -315,6 +542,21 @@ function parseOptions(args: string[]): BuildGamesMvpOptions {
     outputPath,
     trackerPath,
     publishDir,
+    setupMode,
+    riskTemplate,
+    codexLinked,
+    arbRiskMode,
+    arbRiskOverrideEnabled,
+    arbRiskAcknowledged,
+    developerMode: {
+      enabled: developerModeEnabled,
+      acknowledged: developerModeAcknowledged,
+      acknowledgedAt: developerModeAcknowledgedAt,
+      walletAddress: developerModeWalletAddress,
+      message: developerModeMessage ?? null,
+      signature: developerModeSignature ?? null,
+    },
+    developerAuditPath,
   };
 }
 
@@ -672,6 +914,28 @@ Optional:
   --output <path>             Exact artifact path
   --tracker-path <path>       Optional tracker JSON to update with latest run status
   --publish-dir <path>        Optional directory for published run copies (mvp-run-latest.json)
+  --setup-mode <mode>         Setup profile: standard|developer (default: standard)
+  --risk-template <tier>      Risk template: low|medium|high (default: low)
+  --codex-linked <bool>       Whether Codex/ChatGPT access was linked by user (default: false)
+  --arb-risk-mode <mode>      Strategy risk mode (default: no-risk in standard, outside-template in developer)
+  --arb-risk-override-enabled <bool>
+                              Required true for non-default risk modes
+  --arb-risk-acknowledged <bool>
+                              Required true for non-default risk modes
+  --developer-mode-enabled <bool>
+                              Required true when setup-mode=developer
+  --developer-mode-acknowledged <bool>
+                              Required true when setup-mode=developer
+  --developer-mode-acknowledged-at <iso>
+                              Required timestamp when setup-mode=developer
+  --developer-mode-wallet <address>
+                              Required wallet address when setup-mode=developer
+  --developer-mode-message <text>
+                              Required signed acknowledgement text when setup-mode=developer
+  --developer-mode-signature <hex>
+                              Required wallet signature for developer-mode message
+  --developer-audit-path <path>
+                              JSONL audit sink for developer-mode activations
 `;
 }
 
@@ -694,6 +958,22 @@ export async function runBuildGamesMvpCommand(args: string[]): Promise<number> {
   const steps: StepResult[] = [];
   const definition =
     "User sends $100 in AVAX, gets a live cloud server + Codex access + ANIMA agent validating the VEIL network and working live in under 20 minutes.";
+
+  if (options.setupMode === "developer") {
+    const message = options.developerMode.message || "";
+    const signature = options.developerMode.signature || "";
+    appendDeveloperAuditRecord(options.developerAuditPath || DEFAULT_DEVELOPER_AUDIT_PATH, {
+      timestamp: startedAt.toISOString(),
+      paymentTxHash: options.paymentTxHash,
+      setupMode: options.setupMode,
+      riskTemplate: options.riskTemplate,
+      arbRiskMode: options.arbRiskMode,
+      walletAddress: options.developerMode.walletAddress || "unknown",
+      acknowledgedAt: options.developerMode.acknowledgedAt || startedAt.toISOString(),
+      messageHash: hashDeveloperMessage(message),
+      signaturePreview: signature.slice(0, 18),
+    });
+  }
 
   let artifactPath = "";
   let firstFailure: Error | null = null;
@@ -897,6 +1177,28 @@ export async function runBuildGamesMvpCommand(args: string[]): Promise<number> {
               memoryMb: options.memoryMb,
               diskGb: options.diskGb,
             },
+            setup: {
+              mode: options.setupMode,
+              riskTemplate: options.riskTemplate,
+              codexLinked: options.codexLinked,
+            },
+            strategyRisk: {
+              mode: options.arbRiskMode,
+              overrideEnabled: options.arbRiskOverrideEnabled,
+              acknowledged: options.arbRiskAcknowledged,
+            },
+            developerMode: {
+              enabled: options.developerMode.enabled,
+              acknowledged: options.developerMode.acknowledged,
+              acknowledgedAt: options.developerMode.acknowledgedAt,
+              walletAddress: options.developerMode.walletAddress,
+              messageHash: options.developerMode.message
+                ? hashDeveloperMessage(options.developerMode.message)
+                : null,
+              signaturePreview: options.developerMode.signature
+                ? options.developerMode.signature.slice(0, 18)
+                : null,
+            },
           },
           steps,
         };
@@ -951,11 +1253,12 @@ export async function runBuildGamesMvpCommand(args: string[]): Promise<number> {
     ? `payment ${paymentEvidence.valueAvax.toFixed(6)} AVAX tx=${paymentEvidence.txHash}`
     : "payment=unverified";
   const sandboxLine = sandboxId ? `sandbox=${sandboxId}` : "sandbox=none";
+  const setupLine = `setup=${options.setupMode} template=${options.riskTemplate} riskMode=${options.arbRiskMode}`;
 
   logger.info(
     `Build Games MVP result: ${hardPass ? "PASS" : "FAIL"} | duration=${Math.round(
       totalDurationMs / 1000,
-    )}s | ${paymentLine} | ${sandboxLine}`,
+    )}s | ${paymentLine} | ${sandboxLine} | ${setupLine}`,
   );
   if (artifactPath) {
     logger.info(`artifact: ${artifactPath}`);
