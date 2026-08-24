@@ -7,6 +7,9 @@ target/
 *.dylib
 .env
 .env.local
+# Operator env templates live in thesecretlab-dev/env-templates (private).
+/packages/dashboard/.env.example
+/packages/orchestrator/packages/web/.env.local.example
 .DS_Store
 Thumbs.db
 *.log
