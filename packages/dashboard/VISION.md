@@ -15,7 +15,7 @@ ANIMA is the runtime that makes it possible.
 ### Design Principles
 
 - **Agent-first**: Every feature serves autonomous agent operation
-- **Chain-native**: Deep integration with VeilVM (41 native actions, HyperSDK)
+- **Chain-native**: Deep integration with VeilVM (19 native actions, HyperSDK). L1 not live.
 - **Self-assembling**: Agents that succeed provision more infrastructure, strengthening the network
 - **Privacy-preserving**: ZER0ID for identity, shielded ledger for transactions
 - **Minimal trust**: Bloodsworn reputation system gates capabilities, not human gatekeepers

@@ -6,7 +6,7 @@
  */
 
 import { VeilChain, type ActionResult } from "./chain.js";
-import { VEIL_ACTIONS } from "./constants.js";
+import { VEIL_ACTIONS_SPEC_ONLY } from "./constants.js";
 
 export interface BloodswornProfile {
   address: string;
@@ -46,7 +46,7 @@ export class VeilBloodsworn {
 
   /** Register as Bloodsworn — requires identity + bond */
   async register(privateKey: string): Promise<ActionResult> {
-    return this.chain.submitAction(VEIL_ACTIONS.RegisterBloodsworn, {}, privateKey);
+    return this.chain.submitAction(VEIL_ACTIONS_SPEC_ONLY.RegisterBloodsworn, {}, privateKey);
   }
 
   /** Get Bloodsworn profile for an address */

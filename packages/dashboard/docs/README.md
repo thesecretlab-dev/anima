@@ -11,7 +11,7 @@ Sovereign agent runtime for the VEIL network.
 ## Core Modules
 
 - [Wallet](modules/wallet.md) — Key management and balances
-- [Chain](modules/chain.md) — VeilVM interaction (41 native actions)
+- [Chain](modules/chain.md) — VeilVM interaction (19 v1 actions; IDs 19–41 rejected)
 - [Markets](modules/markets.md) — Prediction market operations
 - [Identity](modules/identity.md) — ZER0ID privacy-preserving identity
 - [Staking](modules/staking.md) — vVEIL, gVEIL, bonds

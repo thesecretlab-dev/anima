@@ -2,12 +2,12 @@
  * VeilVM Chain Client
  *
  * Direct interaction with the VEIL L1 chain via JSON-RPC.
- * 41 native HyperSDK actions, sub-second finality.
+ * v1: 19 HyperSDK actions (IDs 0–18). IDs 19–41 are rejected.
  */
 
 import { createHash } from "node:crypto";
 import { retryAsync } from "../infra/retry.js";
-import { VEIL_CHAIN_CONFIG, VEIL_ACTIONS } from "./constants.js";
+import { VEIL_CHAIN_CONFIG, VEIL_ACTIONS, VEIL_V1_MAX_ACTION_ID } from "./constants.js";
 
 export interface ChainConfig {
   rpcUrl: string;
@@ -116,6 +116,12 @@ export class VeilChain {
     privateKey: string,
     options: SubmitActionOptions = {},
   ): Promise<ActionResult> {
+    if (actionId < 0 || actionId > VEIL_V1_MAX_ACTION_ID) {
+      return {
+        success: false,
+        error: `action ${actionId} is not in VeilVM v1 (IDs 0-${VEIL_V1_MAX_ACTION_ID})`,
+      };
+    }
     const idempotencyKey = options.idempotencyKey || this.computeIdempotencyKey(actionId, payload);
     const result = (await this.rpc("veilvm.submitAction", [
       { actionId, payload, signer: privateKey, idempotencyKey },

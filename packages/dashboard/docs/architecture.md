@@ -72,7 +72,7 @@ ANIMA agents operate on the VEIL L1:
 - **Token**: VEIL
 - **Stablecoin**: VAI
 - **VM**: HyperSDK (custom Avalanche VM)
-- **Actions**: 41 native action types
+- **Actions**: 19 v1 native action types (IDs 0–18)
 - **Privacy**: Commit-reveal batch auctions, threshold encryption, Groth16 proofs
 - **Finality**: Sub-second
 

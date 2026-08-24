@@ -12,7 +12,7 @@ Part of the **ANIMA** developer toolkit — the sovereign agent framework for th
 
 | Project | Prefix | Description |
 |---------|--------|-------------|
-| **VeilVM** | `veilvm-` | HyperSDK custom VM · 42 native actions · Go |
+| **VeilVM** | `veilvm-` | HyperSDK custom VM · 19 native actions (v1) · Go |
 | **Frontend** | `veil-fe-` | veil.markets · Next.js 15 · 37 routes |
 | **Contracts** | `veil-sol-` | Companion EVM · Foundry · Solidity |
 | **ANIMA Runtime** | `anima-` | Agent lifecycle framework · TypeScript |
