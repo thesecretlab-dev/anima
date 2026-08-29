@@ -21,8 +21,17 @@ export const ANIMA_TIER0_ACTION_TYPES = [
   'set_reveal_committee',
 ] as const;
 
-/** Strict-private runtime defaults currently admit Tier 0 only. */
-export const ANIMA_STRICT_PRIVATE_DEFAULT_ADMITTED_ACTION_TYPES = ANIMA_TIER0_ACTION_TYPES;
+/**
+ * Strict-private defaults admit implemented VeilVM v1 actions only (IDs 2, 3, 17, 4, 18).
+ * Action 41 SetRevealCommittee is spec-only — not admitted unless explicitly overridden.
+ */
+export const ANIMA_STRICT_PRIVATE_DEFAULT_ADMITTED_ACTION_TYPES = [
+  'commit_order',
+  'reveal_batch',
+  'submit_batch_proof',
+  'clear_batch',
+  'set_proof_config',
+] as const;
 
 export type AnimaTier0ActionType = (typeof ANIMA_TIER0_ACTION_TYPES)[number];
 

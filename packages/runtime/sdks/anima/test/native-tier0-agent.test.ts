@@ -223,6 +223,7 @@ describe('ANIMA Native Tier 0 agent (LB-10)', () => {
       }
 
       expect(internal.isStrictPrivateActionAdmitted('trade')).toBe(false);
+      expect(internal.isStrictPrivateActionAdmitted('set_reveal_committee')).toBe(false);
       expect(internal.areCompatibilityRailsEnabled()).toBe(false);
       expect(internal.areDeprecatedSurfacesAllowed()).toBe(false);
     });
@@ -321,7 +322,7 @@ describe('ANIMA Native Tier 0 agent (LB-10)', () => {
       const message = getLastActionFailureMessage(consoleErrorSpy);
       expect(message).toContain('deprecated VEIL2/legacy execution surface');
       expect(message).toContain(
-        'commit_order, reveal_batch, submit_batch_proof, clear_batch, set_proof_config, set_reveal_committee',
+        'commit_order, reveal_batch, submit_batch_proof, clear_batch, set_proof_config',
       );
       expect(message).toContain('config.strictPrivateOverrides.allowDeprecatedSurfaces = true');
     });
@@ -346,6 +347,9 @@ describe('ANIMA Native Tier 0 agent (LB-10)', () => {
       const { agent } = makeAgent({
         client: { setRevealCommittee },
         config: {
+          strictPrivateOverrides: {
+            actionAdmission: { set_reveal_committee: true },
+          },
           signerRoleMapping: {
             byActionType: { set_reveal_committee: 'revealAdmin' },
           },

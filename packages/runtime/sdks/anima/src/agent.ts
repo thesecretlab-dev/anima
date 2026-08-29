@@ -505,7 +505,7 @@ export class AnimaAgent {
 
     if (this.isLegacyCompatibilityAction(actionType) && !this.areDeprecatedSurfacesAllowed()) {
       throw new Error(
-        `[ANIMA] Action "${actionType}" targets a deprecated VEIL2/legacy execution surface and is blocked in ANIMA native mode. Use Tier 0 actions instead (commit_order, reveal_batch, submit_batch_proof, clear_batch, set_proof_config, set_reveal_committee), or explicitly set config.strictPrivateOverrides.allowDeprecatedSurfaces = true for non-default compatibility testing.`,
+        `[ANIMA] Action "${actionType}" targets a deprecated VEIL2/legacy execution surface and is blocked in ANIMA native mode. Use Tier 0 actions instead (commit_order, reveal_batch, submit_batch_proof, clear_batch, set_proof_config). set_reveal_committee is spec-only ID 41 and is not admitted by default. Or explicitly set config.strictPrivateOverrides.allowDeprecatedSurfaces = true for non-default compatibility testing.`,
       );
     }
   }

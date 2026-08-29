@@ -5,7 +5,7 @@ Source-of-truth for ANIMA Native v1 implementation planning.
 - Canonical action surface: `~\hypersdk\examples\veilvm\actions\*.go` + `~\hypersdk\examples\veilvm\README.md` action catalog (IDs `0-41`).
 - Gap comparison inputs: `~\Desktop\veil-automaton\sdks\veil-vm\src\client.ts` and `~\Desktop\veil-automaton\sdks\anima\src\agent.ts`.
 - Tiering context (launch-adjacent prioritization language): `~\hypersdk\examples\veilvm\VEIL_PRODUCTION_LAUNCH_CHECKLIST.md` and `~\Desktop\private-github-ready-20260219\veil-frontend\docs\here-and-now-handoff-2026-02-22.md`.
-- Current runtime posture (local launch-gate profile): strict private-only admission currently admits only `CommitOrder`, `RevealBatch`, `SubmitBatchProof`, `ClearBatch`, `SetProofConfig`, `SetRevealCommittee`.
+- Current runtime posture (local launch-gate profile): strict private-only admission currently admits only `CommitOrder`, `RevealBatch`, `SubmitBatchProof`, `ClearBatch`, `SetProofConfig`. `SetRevealCommittee` (ID 41) is spec-only.
 - VM-first privacy stance: ANIMA Native v1 should target native VeilVM actions first; EVM rails are compatibility rails only.
 - Explicit do-not-use note: ignore deprecated VEIL2 surfaces for this mapping (legacy `zeroid_*`, `agent_*`, `bloodsworn_*`, `market_*`, role `stake_*` RPC wrappers in current SDK are not the native action source-of-truth).
 

@@ -8,7 +8,7 @@ Tier 0 first: complete launch-blocking cards `LB-*` before any `PL-*` work.
 
 Deprecated surface rule (explicit): ignore deprecated VEIL2/legacy wrappers for this effort (`zeroid_*`, `agent_*`, `bloodsworn_*`, `market_*`, role `stake_*`). Do not use them as ANIMA Native v1 execution paths.
 
-Current admitted action IDs (README / strict private-only gate): `2 CommitOrder`, `3 RevealBatch`, `4 ClearBatch`, `17 SubmitBatchProof`, `18 SetProofConfig`, `41 SetRevealCommittee`.
+Current admitted action IDs (strict private-only gate): `2 CommitOrder`, `3 RevealBatch`, `4 ClearBatch`, `17 SubmitBatchProof`, `18 SetProofConfig`. Action `41 SetRevealCommittee` is spec-only and not admitted by default.
 
 ## Launch-Blocking (Tier 0)
 

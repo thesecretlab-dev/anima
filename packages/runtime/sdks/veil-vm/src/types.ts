@@ -5,9 +5,13 @@
 // --- Chain ---
 
 export interface VeilChainConfig {
-  /** RPC endpoint for VEIL L1 */
+  /**
+   * JSON-RPC endpoint for VeilVM.
+   * Local: Mesh `http://127.0.0.1:8787/v1/core` or node `http://127.0.0.1:9660/ext/bc/<chainId>/coreapi`.
+   * Not an EVM URL. App-id 22207 is not eth_chainId.
+   */
   rpcUrl: string;
-  /** Chain ID (default: 22207) */
+  /** HyperSDK app-id (default: 22207). Not an EVM chain id. */
   chainId?: number;
   /** Private key or signer for transactions */
   signer?: string | Signer;

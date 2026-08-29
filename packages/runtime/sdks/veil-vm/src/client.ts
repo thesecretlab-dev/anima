@@ -72,23 +72,26 @@ export class VeilClient {
   // Connection
   // ==========================================================================
 
-  /** Get current block number */
+  /** Last accepted HyperSDK height. Not eth_blockNumber. */
   async getBlockNumber(): Promise<number> {
-    const blockNumber = await this.rpcCall<string>('eth_blockNumber');
-    return this.parseQuantity(blockNumber, 'eth_blockNumber');
+    const tip = await this.rpcCall<{ height?: number }>('hypersdk.lastAccepted', {});
+    const height = Number(tip?.height);
+    if (!Number.isFinite(height)) {
+      throw new Error('hypersdk.lastAccepted did not return height');
+    }
+    return height;
   }
 
-  /** Get chain ID (should be 22207) */
+  /** Configured HyperSDK app-id (22207). Never eth_chainId. */
   async getChainId(): Promise<number> {
-    const id = await this.rpcCall<string>('eth_chainId');
-    return parseInt(id, 16);
+    return this.chainId;
   }
 
-  /** Check connection to VEIL L1 */
+  /** Check Mesh/coreapi. hypersdk.ping — not eth_chainId. */
   async ping(): Promise<boolean> {
     try {
-      const id = await this.getChainId();
-      return id === this.chainId;
+      const r = await this.rpcCall<{ success?: boolean }>('hypersdk.ping', {});
+      return Boolean(r && r.success !== false);
     } catch {
       return false;
     }
@@ -376,7 +379,7 @@ export class VeilClient {
     return this.nativeCall('set_proof_config', { ...request }, options);
   }
 
-  /** Update reveal committee membership (Tier 0 action ID 41). */
+  /** Update reveal committee membership. Spec-only ID 41 — not in VeilVM v1 (0–18). */
   async setRevealCommittee(
     request: SetRevealCommitteeRequest,
     options?: NativeWriteOptions,
@@ -515,17 +518,23 @@ export class VeilClient {
     return this.signerAddress;
   }
 
-  /** JSON-RPC call to VEIL L1 */
-  private async rpcCall<T>(method: string, params: unknown[] = []): Promise<T> {
+  /**
+   * JSON-RPC to Mesh `/v1/core` or avalanchego `.../coreapi`.
+   * HyperSDK methods take an object `params`, not an EVM positional array.
+   */
+  private async rpcCall<T>(method: string, params: unknown = {}): Promise<T> {
+    const payload = method.startsWith('hypersdk.')
+      ? { jsonrpc: '2.0', id: Date.now(), method, params }
+      : {
+          jsonrpc: '2.0',
+          id: Date.now(),
+          method,
+          params: Array.isArray(params) ? params : [params],
+        };
     const response = await fetch(this.rpcUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: Date.now(),
-        method,
-        params,
-      }),
+      body: JSON.stringify(payload),
     });
 
     const json = (await response.json()) as { result?: T; error?: { message: string } };
@@ -534,26 +543,25 @@ export class VeilClient {
   }
 
   /**
-   * Native VM call (state-changing).
-   * These are VEIL-specific RPC methods exposed by the custom VM.
-   * Not EVM — native chain primitives.
+   * Native write. VeilVM has no `veil_*` JSON-RPC.
+   * Encoded txs go to Mesh/coreapi `hypersdk.submitTx`.
    */
   private async nativeCall(
     method: string,
     params: Record<string, unknown>,
     options?: NativeWriteOptions,
   ): Promise<TransactionReceipt> {
-    return this.rpcCall<TransactionReceipt>(`veil_${method}`, [
-      { ...params, sender: this.getSenderAddress(options) },
+    return this.rpcCall<TransactionReceipt>('hypersdk.submitTx', [
+      { action: method, ...params, sender: this.getSenderAddress(options) },
     ]);
   }
 
-  /** Native VM query (read-only) */
+  /** Native VM query (read-only) via Mesh veil lane is out of band; keep object params. */
   private async nativeQuery<T>(
     method: string,
     params: object,
   ): Promise<T> {
-    return this.rpcCall<T>(`veil_${method}`, [params]);
+    return this.rpcCall<T>(`veilvm.${method}`, params);
   }
 
   private resolveSignerAddress(signer?: string | Signer): string | undefined {

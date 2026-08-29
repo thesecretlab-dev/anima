@@ -13,7 +13,7 @@ import type {
   ZeroIdProof,
 } from '../src/types.js';
 
-const RPC_URL = 'http://127.0.0.1:9650/ext/bc/VEIL/rpc';
+const RPC_URL = 'http://127.0.0.1:8787/v1/core';
 const ORIGINAL_FETCH = globalThis.fetch;
 
 const CONFIG_SIGNER: Signer = {
@@ -45,12 +45,12 @@ const ZEROID_PROOF: ZeroIdProof = {
 };
 
 const TIER0_METHOD_CASES = [
-  { sdkMethod: 'commitOrder', rpcMethod: 'veil_commit_order' },
-  { sdkMethod: 'revealBatch', rpcMethod: 'veil_reveal_batch' },
-  { sdkMethod: 'submitBatchProof', rpcMethod: 'veil_submit_batch_proof' },
-  { sdkMethod: 'clearBatch', rpcMethod: 'veil_clear_batch' },
-  { sdkMethod: 'setProofConfig', rpcMethod: 'veil_set_proof_config' },
-  { sdkMethod: 'setRevealCommittee', rpcMethod: 'veil_set_reveal_committee' },
+  { sdkMethod: 'commitOrder', rpcMethod: 'hypersdk.submitTx' },
+  { sdkMethod: 'revealBatch', rpcMethod: 'hypersdk.submitTx' },
+  { sdkMethod: 'submitBatchProof', rpcMethod: 'hypersdk.submitTx' },
+  { sdkMethod: 'clearBatch', rpcMethod: 'hypersdk.submitTx' },
+  { sdkMethod: 'setProofConfig', rpcMethod: 'hypersdk.submitTx' },
+  { sdkMethod: 'setRevealCommittee', rpcMethod: 'hypersdk.submitTx' },
 ] as const;
 
 type Tier0SdkMethod = (typeof TIER0_METHOD_CASES)[number]['sdkMethod'];
@@ -92,6 +92,7 @@ const TIER0_FIXTURES: Record<Tier0SdkMethod, Tier0CaseFixture> = {
       commitment: Uint8Array.from([0x10, 0x20, 0xff]),
     },
     expectedParams: {
+      action: 'commit_order',
       marketId: 'market-commit',
       windowId: '42',
       envelope: '00abcd',
@@ -109,6 +110,7 @@ const TIER0_FIXTURES: Record<Tier0SdkMethod, Tier0CaseFixture> = {
       validatorIndex: 3,
     },
     expectedParams: {
+      action: 'reveal_batch',
       marketId: 'market-reveal',
       windowId: '7',
       envelopeEpoch: '99',
@@ -129,6 +131,7 @@ const TIER0_FIXTURES: Record<Tier0SdkMethod, Tier0CaseFixture> = {
       proof: Uint8Array.from([0x0f, 0xf0]),
     },
     expectedParams: {
+      action: 'submit_batch_proof',
       marketId: 'market-proof',
       windowId: '9',
       windowCloseAtMs: 1_700_000_000_123,
@@ -151,6 +154,7 @@ const TIER0_FIXTURES: Record<Tier0SdkMethod, Tier0CaseFixture> = {
       fillsHash: Uint8Array.from([0x00, 0x00, 0x01]),
     },
     expectedParams: {
+      action: 'clear_batch',
       marketId: 'market-clear',
       windowId: '10',
       clearPrice: '1234567890123456789',
@@ -171,6 +175,7 @@ const TIER0_FIXTURES: Record<Tier0SdkMethod, Tier0CaseFixture> = {
       proverAuthority: '0x0000000000000000000000000000000000009999',
     },
     expectedParams: {
+      action: 'set_proof_config',
       requireProof: true,
       requiredProofType: 7,
       requiredCircuitId: 'circuit-alpha',
@@ -188,6 +193,7 @@ const TIER0_FIXTURES: Record<Tier0SdkMethod, Tier0CaseFixture> = {
       member: '0x0000000000000000000000000000000000007777',
     },
     expectedParams: {
+      action: 'set_reveal_committee',
       validatorIndex: 11,
       member: '0x0000000000000000000000000000000000007777',
     },
@@ -271,9 +277,10 @@ describe('VeilClient Tier 0 native wrappers (LB-09 scaffold)', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(requests).toHaveLength(1);
       expect(requests[0]?.url).toBe(RPC_URL);
-      expect(requests[0]?.rpcMethod).toBe('veil_stake_deposit');
+      expect(requests[0]?.rpcMethod).toBe('hypersdk.submitTx');
       expect(requests[0]?.rpcParams).toEqual([
         {
+          action: 'stake_deposit',
           amount: '1',
           role: 'general',
           sender: CONFIG_SIGNER.address,
@@ -366,7 +373,7 @@ describe('VeilClient Tier 0 native wrappers (LB-09 scaffold)', () => {
 
       expect(receipt).toBe(MOCK_RECEIPT);
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(getSingleRpcPayload(requests, 'veil_commit_order')).toEqual({
+      expect(getSingleRpcPayload(requests, 'hypersdk.submitTx')).toEqual({
         ...fixture.expectedParams,
         sender: explicitSender,
       });
@@ -409,7 +416,7 @@ describe('VeilClient Tier 0 native wrappers (LB-09 scaffold)', () => {
 
       expect(receipt).toBe(MOCK_RECEIPT);
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(getSingleRpcPayload(requests, 'veil_commit_order')).toEqual({
+      expect(getSingleRpcPayload(requests, 'hypersdk.submitTx')).toEqual({
         ...fixture.expectedParams,
         sender: explicitSender,
       });
@@ -455,7 +462,8 @@ describe('VeilClient Tier 0 native wrappers (LB-09 scaffold)', () => {
 
       expect(receipt).toBe(MOCK_RECEIPT);
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(getSingleRpcPayload(requests, 'veil_zeroid_register')).toEqual({
+      expect(getSingleRpcPayload(requests, 'hypersdk.submitTx')).toEqual({
+        action: 'zeroid_register',
         proof: '010203',
         publicSignals: ['signal-a', 'signal-b'],
         trustLevel: 3,
